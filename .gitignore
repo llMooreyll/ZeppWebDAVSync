@@ -1,0 +1,4 @@
+# Rust build output
+/zepp-sync/target/
+# Packaged KernelSU module zips
+/dist/

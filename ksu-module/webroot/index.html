@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Zepp Health WebDAV Sync</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --sub: #0f141b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3fb950;
+    --blue: #58a6ff;
+    --warn: #d29922;
+    --err: #f85149;
+    --btn: #238636;
+    --btn2: #21262d;
+    --danger: #b62324;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 0 28px 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(13,17,23,.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px 0 14px;
+  }
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: -.2px; }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    flex: 1; text-align: center; padding: 8px 6px; font-size: 13px; font-weight: 600;
+    color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer;
+    user-select: none;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 12px 14px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    background: #21262d; color: var(--muted); white-space: nowrap;
+  }
+  .badge.ok { background: rgba(63,185,80,.18); color: var(--accent); }
+  .badge.warn { background: rgba(210,153,34,.18); color: var(--warn); }
+  .badge.err { background: rgba(248,81,73,.18); color: var(--err); }
+  .badge.info { background: rgba(88,166,255,.18); color: var(--blue); }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  }
+  .card h2 {
+    font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px;
+    margin: 0 0 8px 0; display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kv { background: var(--sub); border: 1px solid #21262d; border-radius: 7px; padding: 8px; }
+  .kv .k { font-size: 11px; color: var(--muted); }
+  .kv .v { font-size: 14px; font-weight: 600; margin-top: 2px; word-break: break-all; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  button {
+    flex: 1; min-width: 92px; padding: 9px 10px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--btn2); color: var(--text);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.primary { background: var(--btn); border-color: #2ea043; }
+  button.info { background: #1f3a5c; border-color: #388bfd; color: #c9e1ff; }
+  button.danger { background: rgba(182,35,36,.22); border-color: var(--danger); color: #ffa198; }
+  button.sm { flex: 0 0 auto; min-width: auto; padding: 5px 10px; font-size: 12px; }
+  button:disabled { opacity: .45; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input[type="text"], input[type="password"], input[type="number"], input[type="date"], select {
+    width: 100%; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--sub); color: var(--text); font-size: 13px;
+  }
+  .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+  pre {
+    margin: 8px 0 0 0; padding: 9px; background: #090c10; border: 1px solid #21262d;
+    border-radius: 7px; font-size: 11px; line-height: 1.45; color: #b1bac4;
+    overflow-x: auto; max-height: 280px; white-space: pre-wrap; word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .check-list { display: flex; flex-direction: column; gap: 6px; }
+  .check-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--sub); border: 1px solid #21262d; border-radius: 6px;
+    padding: 7px 9px; font-size: 12px;
+  }
+  .check-item .name { color: var(--muted); }
+  .check-item .val { font-weight: 600; text-align: right; word-break: break-all; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .ok-text { color: var(--accent); }
+  .warn-text { color: var(--warn); }
+  .err-text { color: var(--err); }
+  .muted { color: var(--muted); font-size: 12px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--blue); font-size: 12px; user-select: none; }
+  .toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #21262d; border: 1px solid var(--border); color: var(--text);
+    padding: 9px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 99;
+    max-width: 92vw; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="titlebar">
+      <h1>Zepp WebDAV Sync</h1>
+      <span id="daemonBadge" class="badge">检测中...</span>
+    </div>
+    <div class="tabs">
+      <div class="tab active" id="tab-home" onclick="switchTab('home')">概览</div>
+      <div class="tab" id="tab-debug" onclick="switchTab('debug')">调试与实测</div>
+      <div class="tab" id="tab-config" onclick="switchTab('config')">配置</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== PAGE 1: 概览 ==================== -->
+    <section id="page-home" class="page active">
+      <div class="card">
+        <h2>今日睡眠与同步状态 <button class="sm" onclick="refresh()">刷新</button></h2>
+        <div class="grid">
+          <div class="kv"><div class="k">今日睡眠结算</div><div class="v" id="sleepStatus">—</div></div>
+          <div class="kv"><div class="k">睡眠时长 / 评分</div><div class="v" id="sleepMetric">—</div></div>
+          <div class="kv"><div class="k">夜间 HRV / 准备度</div><div class="v" id="vitalMetric">—</div></div>
+          <div class="kv"><div class="k">上次同步时间</div><div class="v" id="lastSync">—</div></div>
+          <div class="kv"><div class="k">已同步历史</div><div class="v" id="histCount">—</div></div>
+          <div class="kv"><div class="k">最近一次结果</div><div class="v" id="lastRes">—</div></div>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnSync" onclick="doSync(false)">立即同步</button>
+          <button id="btnBackfill" onclick="doSync(true)">全量回填</button>
+          <button id="btnRestart" onclick="doRestart()">启动/重启</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>最新运行日志（35 行） <button class="sm" onclick="switchTab('debug')">去调试页</button></h2>
+        <pre id="homeLogs">加载中...</pre>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: 调试与实测 ==================== -->
+    <section id="page-debug" class="page">
+      <div class="card">
+        <h2>一键全栈自检（纯只读，不上传）</h2>
+        <div class="muted">检查 Root/tmpfs 空间、快照清理残留、Zepp 4 个库可读性、今日醒后门控条件、以及此刻调度器会执行的决策。</div>
+        <div class="row">
+          <button class="primary" id="btnDiag" onclick="runDiag()">运行全栈自检</button>
+          <button class="info" id="btnDryRun" onclick="runDryRun()">只读试跑提取</button>
+          <button onclick="copyDebugBundle()">复制诊断包</button>
+        </div>
+        <div id="diagSummary" class="check-list" style="margin-top:10px;"></div>
+        <details id="diagRawWrap" style="display:none;">
+          <summary>展开完整 JSON 原始输出</summary>
+          <pre id="diagRaw"></pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>WebDAV 连通性与 DNS 实测</h2>
+        <div class="muted">验证 Android Bionic DNS 解析出的 IPv4/IPv6、强制 IPv4 拨号、TLS 证书、认证状态、远端 manifest 及写入权限。</div>
+        <div class="row">
+          <button class="info" id="btnDavRo" onclick="runWebdavTest(false)">只读连通测速</button>
+          <button id="btnDavRw" onclick="runWebdavTest(true)">读写删除闭环测试</button>
+        </div>
+        <div id="davSummary" class="check-list" style="margin-top:10px;"></div>
+        <details id="davRawWrap" style="display:none;">
+          <summary>展开 WebDAV 测试原始 JSON</summary>
+          <pre id="davRaw"></pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>单日提取数据抽查（核对字段用）</h2>
+        <div class="row" style="margin-top:4px; align-items:center;">
+          <input id="inspectDate" type="date" style="flex:2; min-width:140px;" />
+          <button class="sm" onclick="setInspectOffset(0)">今天</button>
+          <button class="sm" onclick="setInspectOffset(-1)">昨天</button>
+          <button class="primary sm" id="btnInspect" onclick="runInspectDay()">查询</button>
+        </div>
+        <pre id="inspectOut" style="display:none;"></pre>
+      </div>
+
+      <div class="card">
+        <h2>守护进程控制与维护</h2>
+        <div class="row">
+          <button onclick="doSignalWake()">发送 SIGUSR1 唤醒</button>
+          <button onclick="doRestart()">重启服务</button>
+          <button class="danger" onclick="doStop()">停止服务</button>
+        </div>
+        <div class="row">
+          <button onclick="doResetState()">重置同步状态 (保留配置)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          详细日志观察台
+          <span style="display:flex; gap:6px;">
+            <button class="sm" onclick="loadDebugLogs()">刷新</button>
+            <button class="sm danger" onclick="clearLogs()">清空</button>
+          </span>
+        </h2>
+        <div class="row" style="margin-top:2px;">
+          <select id="logLines" style="flex:1;" onchange="loadDebugLogs()">
+            <option value="50">最近 50 行</option>
+            <option value="200" selected>最近 200 行</option>
+            <option value="500">最近 500 行</option>
+          </select>
+          <input id="logFilter" type="text" style="flex:2;" placeholder="关键词过滤（如 inotify / sleep / error）" oninput="renderFilteredLogs()" />
+        </div>
+        <pre id="debugLogs" style="max-height:340px;">点击“刷新”加载完整日志...</pre>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: 配置 ==================== -->
+    <section id="page-config" class="page">
+      <div class="card">
+        <h2>WebDAV 与同步策略配置</h2>
+        <label>WebDAV URL</label>
+        <input id="cfgUrl" type="text" placeholder="https://dav.orey.one:18443/dav" />
+        <label>用户名</label>
+        <input id="cfgUser" type="text" placeholder="WebDAV 用户名" />
+        <label>密码（留空则保持原密码不变）</label>
+        <input id="cfgPass" type="password" placeholder="••••••••" />
+        <label>远端目录前缀</label>
+        <input id="cfgPrefix" type="text" placeholder="band-health" />
+        <div class="grid">
+          <div>
+            <label>睡前同步时刻 (HH:MM)</label>
+            <input id="cfgBedtime" type="text" placeholder="22:30" />
+          </div>
+          <div>
+            <label>白天低频间隔 (分钟)</label>
+            <input id="cfgInterval" type="number" min="10" max="720" placeholder="120" />
+          </div>
+        </div>
+        <div class="chk">
+          <input id="cfgIpv4" type="checkbox" checked />
+          <span>强制 IPv4（避开校园网 IPv6 Fake-IP）</span>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="saveConfig()">保存配置 (0600)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+const BIN = "/data/adb/modules/zepp_webdav_sync/bin/zepp-sync";
+const CFG = "/data/adb/zepp-sync/config.json";
+let cbCounter = 0;
+let rawDebugLogs = "";
+let lastDiagObj = null;
+let lastDavObj = null;
+let lastStatusObj = null;
+
+function ksuExec(command, options = {}) {
+  return new Promise((resolve, reject) => {
+    if (typeof ksu === "undefined" || typeof ksu.exec !== "function") {
+      reject(new Error("非 KernelSU WebUI 环境（未检测到 ksu.exec）"));
+      return;
+    }
+    const cb = `exec_cb_${Date.now()}_${cbCounter++}`;
+    window[cb] = (errno, stdout, stderr) => {
+      delete window[cb];
+      resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+    };
+    try {
+      ksu.exec(command, JSON.stringify(options), cb);
+    } catch (e) {
+      delete window[cb];
+      reject(e);
+    }
+  });
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { el.style.display = "none"; }, 2800);
+}
+
+function switchTab(name) {
+  for (const t of ["home", "debug", "config"]) {
+    document.getElementById("tab-" + t).classList.toggle("active", t === name);
+    document.getElementById("page-" + t).classList.toggle("active", t === name);
+  }
+  if (name === "debug") loadDebugLogs();
+}
+
+function fmtEpoch(sec) {
+  if (!sec) return "从未";
+  const d = new Date(sec * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fmtDur(m) {
+  if (!m) return "—";
+  return `${Math.floor(m/60)}h${String(m%60).padStart(2,"0")}m`;
+}
+
+function fmtBytes(b) {
+  if (b == null) return "—";
+  if (b >= 1048576) return `${(b/1048576).toFixed(1)} MB`;
+  if (b >= 1024) return `${(b/1024).toFixed(1)} KB`;
+  return `${b} B`;
+}
+
+function setInspectOffset(daysOffset) {
+  const d = new Date(Date.now() + daysOffset * 86400000);
+  const pad = n => String(n).padStart(2, "0");
+  document.getElementById("inspectDate").value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+
+function mkCheck(name, val, cls = "") {
+  return `<div class="check-item"><span class="name">${name}</span><span class="val mono ${cls}">${val}</span></div>`;
+}
+
+async function refresh() {
+  try {
+    const r = await ksuExec(`${BIN} status --config ${CFG}`);
+    if (r.errno !== 0) {
+      document.getElementById("homeLogs").textContent = r.stderr || r.stdout || `errno=${r.errno}`;
+      return;
+    }
+    const d = JSON.parse(r.stdout);
+    lastStatusObj = d;
+
+    const badge = document.getElementById("daemonBadge");
+    if (d.daemon_running) {
+      const rss = d.daemon_rss_kb ? ` · ${(d.daemon_rss_kb/1024).toFixed(1)}MB` : "";
+      badge.textContent = `运行中 PID ${d.daemon_pid}${rss}`;
+      badge.className = "badge ok";
+    } else {
+      badge.textContent = "未运行";
+      badge.className = "badge err";
+    }
+
+    const st = d.status || {};
+    const ss = document.getElementById("sleepStatus");
+    if (st.today_sleep_finalized) {
+      ss.textContent = `已完整 (${st.today_sleep_reason || "settled"})`;
+      ss.style.color = "var(--accent)";
+    } else {
+      ss.textContent = `等待结算 (${st.today_sleep_reason || "pending"})`;
+      ss.style.color = "var(--warn)";
+    }
+    document.getElementById("sleepMetric").textContent =
+      `${fmtDur(st.today_sleep_tst_min)} / ${st.today_sleep_score || "—"}分`;
+    const hrv = st.today_sleep_hrv != null ? `${Math.round(st.today_sleep_hrv)}ms` : "—";
+    const rdy = st.today_readiness != null ? `${Math.round(st.today_readiness)}` : "—";
+    document.getElementById("vitalMetric").textContent = `${hrv} / ${rdy}`;
+    document.getElementById("lastSync").textContent = fmtEpoch(st.last_sync_epoch);
+    const sum = d.state_summary || {};
+    document.getElementById("histCount").textContent = `${sum.days_synced || 0}天 / ${sum.sports_synced || 0}运动`;
+    document.getElementById("lastRes").textContent = st.last_error ? `错误: ${st.last_error}` : (st.last_result || "—");
+
+    const cfg = d.config || {};
+    document.getElementById("cfgUrl").value = cfg.webdav_url || "";
+    document.getElementById("cfgUser").value = cfg.webdav_user || "";
+    document.getElementById("cfgPass").placeholder = cfg.has_password ? "已保存（留空不变）" : "请输入密码";
+    document.getElementById("cfgPrefix").value = cfg.remote_prefix || "band-health";
+    document.getElementById("cfgBedtime").value = cfg.bedtime_sync || "22:30";
+    document.getElementById("cfgInterval").value = Math.round((cfg.daytime_interval_sec || 7200) / 60);
+    document.getElementById("cfgIpv4").checked = cfg.force_ipv4 !== false;
+
+    document.getElementById("homeLogs").textContent = (d.logs || []).join("\n") || "(暂无日志)";
+  } catch (e) {
+    document.getElementById("homeLogs").textContent = String(e);
+  }
+}
+
+async function runDiag() {
+  const btn = document.getElementById("btnDiag");
+  btn.disabled = true;
+  document.getElementById("diagSummary").innerHTML = mkCheck("状态", "正在执行只读快照自检...", "warn-text");
+  try {
+    const r = await ksuExec(`${BIN} diag --config ${CFG}`);
+    if (r.errno !== 0) {
+      document.getElementById("diagSummary").innerHTML = mkCheck("自检失败", r.stderr || r.stdout, "err-text");
+      return;
+    }
+    const d = JSON.parse(r.stdout);
+    lastDiagObj = d;
+    const rows = [];
+    const e = d.env || {};
+    rows.push(mkCheck("权限 / 架构", `euid=${e.euid} (${e.euid === 0 ? "root OK" : "非root!"}) · ${e.arch}`, e.euid === 0 ? "ok-text" : "err-text"));
+    rows.push(mkCheck("守护进程 / 内存", e.daemon_running ? `PID ${e.daemon_pid} · ${((e.daemon_rss_kb||0)/1024).toFixed(1)} MB` : "未运行", e.daemon_running ? "ok-text" : "err-text"));
+    const sa = d.storage_after || {};
+    rows.push(mkCheck("快照盘 / 残留目录", `${sa.chosen_for_full_snap || "无"} · 残留=${sa.stale_snapshot_count}`, sa.stale_snapshot_count === 0 ? "ok-text" : "err-text"));
+    rows.push(mkCheck("日志文件体积", fmtBytes(e.log_size_bytes)));
+    const db = d.databases || {};
+    if (db.origin_db) {
+      rows.push(mkCheck("origin_db", `${fmtBytes(db.origin_db.size_bytes)} · SQLite=${db.origin_db.sqlite_header_ok}`, db.origin_db.sqlite_header_ok ? "ok-text" : "err-text"));
+      rows.push(mkCheck("HealthMatrix (+WAL)", `${fmtBytes(db.health_matrix_db.size_bytes)} + ${fmtBytes(db.health_matrix_db["size-wal"])}`, db.health_matrix_db.sqlite_header_ok ? "ok-text" : "err-text"));
+      rows.push(mkCheck("运动秒级明细文件", `${db.sports_detail_files} 个 JSON`));
+    }
+    rows.push(mkCheck("近 3 天快照+提取耗时", `${d.extract_3d_ms} ms`, d.extract_error ? "err-text" : "ok-text"));
+    const dec = d.decision_preview || {};
+    if (dec.action) {
+      rows.push(mkCheck("此刻调度决策模拟", `${dec.action} (${dec.detail})`, "info"));
+    }
+    const days = d.latest_3_days || [];
+    for (const day of days.slice().reverse()) {
+      const fin = day.sleep_finalized;
+      const info = `${fmtDur(day.tst_min)} ${day.sleep_score}分 · HRV=${day.sleep_hrv ?? "—"} · 准备度=${day.readiness_score ?? "—"} · ${fmtBytes(day.gzip_bytes)}`;
+      rows.push(mkCheck(`${day.date} (${fin ? "已结算" : day.sleep_finalized_reason})`, info, fin ? "ok-text" : "warn-text"));
+    }
+    document.getElementById("diagSummary").innerHTML = rows.join("");
+    document.getElementById("diagRaw").textContent = JSON.stringify(d, null, 2);
+    document.getElementById("diagRawWrap").style.display = "block";
+    toast("全栈自检完成（0 写入）");
+  } catch (err) {
+    document.getElementById("diagSummary").innerHTML = mkCheck("异常", String(err), "err-text");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function runDryRun() {
+  const btn = document.getElementById("btnDryRun");
+  btn.disabled = true;
+  document.getElementById("diagSummary").innerHTML = mkCheck("状态", "正在只读试跑提取（不上传）...", "warn-text");
+  try {
+    const r = await ksuExec(`${BIN} dry-run --config ${CFG}`);
+    if (r.errno !== 0) {
+      document.getElementById("diagSummary").innerHTML = mkCheck("试跑失败", r.stderr || r.stdout, "err-text");
+      return;
+    }
+    const d = JSON.parse(r.stdout);
+    const rows = [
+      mkCheck("提取耗时 / 预计上传量", `${d.extract_ms} ms · ${fmtBytes(d.would_upload_bytes)}`, "ok-text"),
+      mkCheck("快照清理后残留数", String(d.stale_snapshots_after), d.stale_snapshots_after === 0 ? "ok-text" : "err-text"),
+      mkCheck("meta.json 变化", d.meta_changed ? `需要上传 (${fmtBytes(d.meta_bytes)})` : "无变化 (跳过)"),
+    ];
+    for (const item of (d.daily || [])) {
+      rows.push(mkCheck(
+        `daily/${item.date}`,
+        `${item.would_upload ? "待上传" : "无变化"} · ${fmtBytes(item.gzip_bytes)} · ${item.sleep_finalized ? "已结算" : item.sleep_finalized_reason}`,
+        item.would_upload ? "warn-text" : "ok-text"
+      ));
+    }
+    document.getElementById("diagSummary").innerHTML = rows.join("");
+    document.getElementById("diagRaw").textContent = JSON.stringify(d, null, 2);
+    document.getElementById("diagRawWrap").style.display = "block";
+    toast("只读试跑完成（未上传、未改状态）");
+  } catch (err) {
+    document.getElementById("diagSummary").innerHTML = mkCheck("异常", String(err), "err-text");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function runWebdavTest(writeProbe) {
+  const b1 = document.getElementById("btnDavRo");
+  const b2 = document.getElementById("btnDavRw");
+  b1.disabled = b2.disabled = true;
+  document.getElementById("davSummary").innerHTML = mkCheck("状态", writeProbe ? "正在测 DNS/认证/读写删除..." : "正在测 DNS 与认证...", "warn-text");
+  try {
+    const flag = writeProbe ? " --write-probe" : "";
+    const r = await ksuExec(`${BIN} test-webdav --config ${CFG}${flag}`);
+    if (r.errno !== 0) {
+      document.getElementById("davSummary").innerHTML = mkCheck("测试失败", r.stderr || r.stdout, "err-text");
+      return;
+    }
+    const d = JSON.parse(r.stdout);
+    lastDavObj = d;
+    const dns = d.dns || {};
+    const auth = d.auth || {};
+    const man = d.manifest || {};
+    const rows = [
+      mkCheck("DNS IPv4 / IPv6", `v4=[${(dns.ipv4||[]).join(",")}] v6=[${(dns.ipv6||[]).join(",")}] (${dns.elapsed_ms}ms)`, (dns.ipv4||[]).length ? "ok-text" : "err-text"),
+      mkCheck("TLS + PROPFIND 认证", auth.ok ? `HTTP ${auth.http_status} OK (${auth.elapsed_ms}ms)` : `失败 HTTP ${auth.http_status}: ${auth.error}`, auth.ok ? "ok-text" : "err-text"),
+      mkCheck("远端 manifest.json", man.exists ? `${man.daily_count}天 / ${man.sports_count}运动 · today=${man.today} (${man.today_sleep_finalized ? "已结算" : "未结算"})` : (man.note || man.error || "跳过"), man.exists ? "ok-text" : "warn-text"),
+    ];
+    if (d.write_probe) {
+      const wp = d.write_probe;
+      rows.push(mkCheck("PUT→GET→DELETE 闭环", wp.ok ? `通过 (${wp.elapsed_ms}ms, del=${wp.delete_status})` : `失败(${wp.step}): ${wp.error}`, wp.ok ? "ok-text" : "err-text"));
+    }
+    document.getElementById("davSummary").innerHTML = rows.join("");
+    document.getElementById("davRaw").textContent = JSON.stringify(d, null, 2);
+    document.getElementById("davRawWrap").style.display = "block";
+    toast(auth.ok ? "WebDAV 连通正常" : "WebDAV 认证或连接失败");
+  } catch (err) {
+    document.getElementById("davSummary").innerHTML = mkCheck("异常", String(err), "err-text");
+  } finally {
+    b1.disabled = b2.disabled = false;
+  }
+}
+
+async function runInspectDay() {
+  const date = document.getElementById("inspectDate").value;
+  if (!date) { toast("请先选择日期"); return; }
+  const btn = document.getElementById("btnInspect");
+  const out = document.getElementById("inspectOut");
+  btn.disabled = true;
+  out.style.display = "block";
+  out.textContent = `正在只读快照提取 ${date}...`;
+  try {
+    const r = await ksuExec(`${BIN} inspect-day --config ${CFG} --date ${date}`);
+    out.textContent = r.errno === 0 ? r.stdout : (r.stderr || r.stdout);
+  } catch (err) {
+    out.textContent = String(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadDebugLogs() {
+  const n = document.getElementById("logLines").value || "200";
+  try {
+    const r = await ksuExec(`${BIN} logs --config ${CFG} --lines ${n}`);
+    rawDebugLogs = r.errno === 0 ? r.stdout : (r.stderr || r.stdout);
+    renderFilteredLogs();
+  } catch (e) {
+    document.getElementById("debugLogs").textContent = String(e);
+  }
+}
+
+function renderFilteredLogs() {
+  const q = (document.getElementById("logFilter").value || "").trim().toLowerCase();
+  const el = document.getElementById("debugLogs");
+  if (!q) {
+    el.textContent = rawDebugLogs || "(暂无日志)";
+    return;
+  }
+  const filtered = rawDebugLogs.split("\n").filter(l => l.toLowerCase().includes(q)).join("\n");
+  el.textContent = filtered || `(无匹配 "${q}" 的日志行)`;
+}
+
+async function clearLogs() {
+  if (!confirm("确定清空 sync.log 吗？")) return;
+  await ksuExec(`${BIN} logs --config ${CFG} --clear`);
+  toast("日志已清空");
+  await loadDebugLogs();
+  await refresh();
+}
+
+async function doSync(backfill) {
+  const b1 = document.getElementById("btnSync");
+  const b2 = document.getElementById("btnBackfill");
+  b1.disabled = b2.disabled = true;
+  toast(backfill ? "正在全量快照并回填..." : "正在只读快照并同步...");
+  try {
+    const flag = backfill ? " --backfill" : "";
+    const r = await ksuExec(`${BIN} sync-now --config ${CFG}${flag}`);
+    toast(r.errno === 0 ? (r.stdout.trim() || "同步完成") : `失败: ${r.stderr || r.stdout}`);
+  } catch (e) {
+    toast(String(e));
+  } finally {
+    b1.disabled = b2.disabled = false;
+    await refresh();
+  }
+}
+
+async function doSignalWake() {
+  const r = await ksuExec(`${BIN} trigger --config ${CFG}`);
+  toast(r.errno === 0 ? (r.stdout.trim() || "已唤醒守护进程") : `失败: ${r.stderr || r.stdout}`);
+  setTimeout(() => { refresh(); loadDebugLogs(); }, 1500);
+}
+
+async function doRestart() {
+  toast("正在重启后台服务...");
+  try {
+    await ksuExec(`${BIN} stop --config ${CFG}; setsid nice -n 10 ${BIN} daemon --config ${CFG} </dev/null >/dev/null 2>&1 &`);
+    setTimeout(() => { refresh(); loadDebugLogs(); }, 1200);
+  } catch (e) {
+    toast(String(e));
+  }
+}
+
+async function doStop() {
+  const r = await ksuExec(`${BIN} stop --config ${CFG}`);
+  toast(r.stdout.trim() || "已停止");
+  setTimeout(refresh, 500);
+}
+
+async function doResetState() {
+  if (!confirm("确定重置本地同步状态吗？（保留 config.json，下次同步会自动重新校验并增量补齐）")) return;
+  const r = await ksuExec(`${BIN} reset-state --config ${CFG}`);
+  toast(r.errno === 0 ? r.stdout.trim() : `失败: ${r.stderr || r.stdout}`);
+  await refresh();
+}
+
+async function copyDebugBundle() {
+  const bundle = {
+    status: lastStatusObj,
+    diag: lastDiagObj,
+    webdav: lastDavObj,
+    recent_logs: rawDebugLogs.split("\n").slice(-60),
+  };
+  const txt = JSON.stringify(bundle, null, 2);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(txt);
+      toast("已复制完整诊断 JSON（不含密码）");
+      return;
+    }
+  } catch (_) {}
+  const ta = document.createElement("textarea");
+  ta.value = txt;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  toast("已复制完整诊断 JSON（不含密码）");
+}
+
+async function saveConfig() {
+  const payload = {
+    webdav_url: document.getElementById("cfgUrl").value.trim(),
+    webdav_user: document.getElementById("cfgUser").value.trim(),
+    webdav_pass: document.getElementById("cfgPass").value,
+    remote_prefix: document.getElementById("cfgPrefix").value.trim(),
+    bedtime_sync: document.getElementById("cfgBedtime").value.trim(),
+    daytime_interval_sec: Math.max(10, parseInt(document.getElementById("cfgInterval").value || "120", 10)) * 60,
+    force_ipv4: document.getElementById("cfgIpv4").checked,
+  };
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  let binStr = "";
+  jsonBytes.forEach(b => { binStr += String.fromCharCode(b); });
+  const b64 = btoa(binStr);
+  try {
+    const r = await ksuExec(`${BIN} set-config --config ${CFG} --b64 ${b64}`);
+    if (r.errno === 0) {
+      document.getElementById("cfgPass").value = "";
+      toast("配置已安全保存 (0600)");
+      await refresh();
+    } else {
+      toast(`保存失败: ${r.stderr || r.stdout}`);
+    }
+  } catch (e) {
+    toast(String(e));
+  }
+}
+
+setInspectOffset(0);
+refresh();
+</script>
+</body>
+</html>

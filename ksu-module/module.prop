@@ -1,0 +1,6 @@
+id=zepp_webdav_sync
+name=Zepp Health WebDAV Sync
+version=v1.0.0
+versionCode=100
+author=Heraklysia
+description=Read-only snapshot extractor for Zepp local SQLite databases with wake-up sleep settlement detection and incremental WebDAV sync.
