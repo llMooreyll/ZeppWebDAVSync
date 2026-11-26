@@ -28,7 +28,7 @@ chmod 0700 "$DATA_DIR"
 if [ ! -f "$DATA_DIR/config.json" ]; then
   cat > "$DATA_DIR/config.json" <<'EOF'
 {
-  "webdav_url": "https://dav.orey.one:18443/dav",
+  "webdav_url": "",
   "webdav_user": "",
   "webdav_pass": "",
   "remote_prefix": "band-health",

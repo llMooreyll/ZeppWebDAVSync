@@ -2,7 +2,20 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NDK_BIN="/home/moorey/Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+if [ -z "${NDK_BIN:-}" ]; then
+  NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+  if [ -z "$NDK_ROOT" ] && [ -d "$HOME/Android/Sdk/ndk" ]; then
+    NDK_ROOT="$(ls -1d "$HOME/Android/Sdk/ndk/"* 2>/dev/null | sort -V | tail -n 1 || true)"
+  fi
+  if [ -n "$NDK_ROOT" ]; then
+    NDK_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+  fi
+fi
+
+if [ -z "${NDK_BIN:-}" ]; then
+  echo "ERROR: Android NDK not found. Set NDK_BIN, ANDROID_NDK_HOME, or ANDROID_NDK_ROOT." >&2
+  exit 1
+fi
 CLANG="$NDK_BIN/aarch64-linux-android31-clang"
 AR="$NDK_BIN/llvm-ar"
 

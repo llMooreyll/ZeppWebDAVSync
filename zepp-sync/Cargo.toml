@@ -2,6 +2,9 @@
 name = "zepp-sync"
 version = "1.0.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Read-only snapshot extractor for Zepp local SQLite databases with wake-up sleep settlement detection and incremental WebDAV sync"
+repository = "https://github.com/llMooreyll/ZeppWebDAVSync"
 
 [dependencies]
 base64 = "0.22"

@@ -30,7 +30,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            webdav_url: "https://dav.orey.one:18443/dav".to_string(),
+            webdav_url: String::new(),
             webdav_user: String::new(),
             webdav_pass: String::new(),
             remote_prefix: "band-health".to_string(),
